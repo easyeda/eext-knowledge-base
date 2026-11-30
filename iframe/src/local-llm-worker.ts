@@ -3,6 +3,7 @@ import type { ExecutionDevice } from './inference-device';
 import type { ImportedModel } from './model-store';
 import { env, pipeline, TextStreamer } from '@huggingface/transformers';
 import { selectDevice } from './inference-device';
+import { embedLocalText } from './local-embedding';
 import { fitLocalPrompt, LOCAL_OUTPUT_TOKENS, localInputTokens } from './local-prompt';
 import { createImportedModelCache } from './model-store';
 import { setupOrtRuntime } from './ort-runtime';
@@ -68,7 +69,7 @@ globalThis.onmessage = async (event: MessageEvent) => {
 			if (payload.kind === 'feature-extraction') {
 				extractor = await pipeline('feature-extraction', modelName, options);
 				post('progress', { message: '向量模型文件已加载，正在预热计算会话…' });
-				await extractor(['ready'], { pooling: 'mean', normalize: true, truncation: true } as any);
+				await embedLocalText(extractor, ['ready']);
 			}
 			else {
 				generator = await pipeline('text-generation', modelName, options) as TextGenerationPipeline;
@@ -80,8 +81,7 @@ globalThis.onmessage = async (event: MessageEvent) => {
 		else if (type === 'embed') {
 			if (!extractor)
 				throw new Error('Embedding model is not initialized');
-			const output = await extractor(payload.documents, { pooling: 'mean', normalize: true, truncation: true } as any);
-			const vectors = payload.documents.map((_: string, index: number) => Array.from((output as any)[index].data));
+			const vectors = await embedLocalText(extractor, payload.documents);
 			post('done', { vectors });
 		}
 		else if (type === 'generate') {

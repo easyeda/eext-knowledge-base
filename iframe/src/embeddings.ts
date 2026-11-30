@@ -1,7 +1,7 @@
 import type { EmbeddingsParams } from '@langchain/core/embeddings';
 import type { InferenceOptions } from './inference-client';
 import { Embeddings } from '@langchain/core/embeddings';
-import { DEFAULT_EMBEDDING_DTYPE, DEFAULT_EMBEDDING_MODEL } from './embedding-defaults';
+import { DEFAULT_EMBEDDING_DTYPE, DEFAULT_EMBEDDING_MODEL, LOCAL_EMBEDDING_BATCH_SIZE } from './embedding-defaults';
 import { InferenceClient } from './inference-client';
 
 export class LocalEmbeddings extends Embeddings {
@@ -20,8 +20,8 @@ export class LocalEmbeddings extends Embeddings {
 	async prepare(): Promise<void> { await this.client.run(); }
 	async embedDocuments(documents: string[]): Promise<number[][]> {
 		const vectors: number[][] = [];
-		for (let index = 0; index < documents.length; index += 4) {
-			const result = await this.client.run('embed', { documents: documents.slice(index, index + 4) });
+		for (let index = 0; index < documents.length; index += LOCAL_EMBEDDING_BATCH_SIZE) {
+			const result = await this.client.run('embed', { documents: documents.slice(index, index + LOCAL_EMBEDDING_BATCH_SIZE) });
 			vectors.push(...result.vectors);
 		}
 		return vectors;
